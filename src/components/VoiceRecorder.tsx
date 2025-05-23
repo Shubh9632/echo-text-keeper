@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
-import { useToast } from '@/components/ui/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { copyToClipboard } from '@/utils/storage-utils';
 import WordCounter from '@/components/WordCounter';
 
@@ -34,14 +34,16 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     startListening, 
     stopListening, 
     hasRecognitionSupport, 
-    error 
+    error,
+    resetText
   } = useSpeechRecognition();
 
   useEffect(() => {
     if (text) {
       setNoteContent(prev => prev + text);
+      resetText(); // Clear the text in the hook after adding it to noteContent
     }
-  }, [text]);
+  }, [text, resetText]);
 
   const handleStartRecording = () => {
     if (!hasRecognitionSupport) {
@@ -170,7 +172,8 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
           <Button 
             onClick={handleStartRecording}
             variant="default"
-            className={`rounded-2xl bg-electric-blue hover:bg-electric-blue/90 ${isListening ? 'recording-animation' : ''}`}
+            className={`rounded-2xl bg-electric-blue hover:bg-electric-blue/90`}
+            disabled={isListening}
           >
             <Mic className="mr-2 h-4 w-4" />
             Start Recording

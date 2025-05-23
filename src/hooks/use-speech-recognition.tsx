@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 // Define types for the Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -25,8 +25,10 @@ interface SpeechRecognition extends EventTarget {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  maxAlternatives: number;
   start(): void;
   stop(): void;
+  abort(): void;
   onresult: ((event: SpeechRecognitionEvent) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
   onend: (() => void) | null;
@@ -47,14 +49,17 @@ interface SpeechRecognitionHook {
   stopListening: () => void;
   hasRecognitionSupport: boolean;
   error: string | null;
+  resetText: () => void;
 }
 
 export function useSpeechRecognition(): SpeechRecognitionHook {
   const [text, setText] = useState<string>('');
   const [isListening, setIsListening] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
   const [hasRecognitionSupport, setHasRecognitionSupport] = useState<boolean>(false);
+  
+  // Use a ref to store the recognition instance
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
 
   useEffect(() => {
     // Check for browser support
@@ -62,74 +67,74 @@ export function useSpeechRecognition(): SpeechRecognitionHook {
       const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
       
       if (SpeechRecognitionAPI) {
-        const recognitionInstance = new SpeechRecognitionAPI();
-        
-        recognitionInstance.continuous = true;
-        recognitionInstance.interimResults = true;
-        recognitionInstance.lang = 'en-US';
-        
-        setRecognition(recognitionInstance);
         setHasRecognitionSupport(true);
-
-        recognitionInstance.onresult = (event: SpeechRecognitionEvent) => {
-          let interimTranscript = '';
-          let finalTranscript = '';
-
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const transcript = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              finalTranscript += transcript;
-            } else {
-              interimTranscript += transcript;
-            }
-          }
-
-          setText((prevText) => prevText + finalTranscript + interimTranscript);
-        };
-
-        recognitionInstance.onerror = (event: SpeechRecognitionErrorEvent) => {
-          console.error('Speech recognition error', event.error);
-          setError(`Error: ${event.error}`);
-          setIsListening(false);
-        };
-
-        recognitionInstance.onend = () => {
-          if (isListening) {
-            recognitionInstance.start();
-          }
-        };
-
-        return () => {
-          if (recognitionInstance) {
-            recognitionInstance.stop();
-          }
-        };
+      } else {
+        setHasRecognitionSupport(false);
+        setError('Your browser does not support speech recognition');
       }
     } else {
       setHasRecognitionSupport(false);
       setError('Your browser does not support speech recognition');
     }
-  }, [isListening]);
+  }, []);
 
   const startListening = useCallback(() => {
     setError(null);
-    setText('');
-    setIsListening(true);
-    if (recognition) {
-      try {
-        recognition.start();
-      } catch (err) {
-        console.error('Error starting recognition:', err);
-      }
+    
+    // Create a new instance each time we start listening
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognitionAPI) {
+      setError('Speech recognition not supported in this browser');
+      return;
     }
-  }, [recognition]);
+    
+    const recognition = new SpeechRecognitionAPI();
+    
+    // Configure recognition settings
+    recognition.continuous = false; // Only capture one phrase
+    recognition.interimResults = false; // Only get final results
+    recognition.maxAlternatives = 1; // Get only one alternative
+    recognition.lang = 'en-US';
+    
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
+      const transcript = event.results[0][0].transcript;
+      setText(prev => prev + transcript + ' ');
+    };
+    
+    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      console.error('Speech recognition error', event.error);
+      setError(`Error: ${event.error}`);
+      setIsListening(false);
+    };
+    
+    recognition.onend = () => {
+      setIsListening(false);
+      // Don't restart automatically, let user click button again
+    };
+    
+    try {
+      recognition.start();
+      setIsListening(true);
+      recognitionRef.current = recognition;
+    } catch (err) {
+      console.error('Error starting recognition:', err);
+      setError('Error starting speech recognition');
+      setIsListening(false);
+    }
+  }, []);
 
   const stopListening = useCallback(() => {
-    setIsListening(false);
-    if (recognition) {
-      recognition.stop();
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
     }
-  }, [recognition]);
+    setIsListening(false);
+  }, []);
+
+  const resetText = useCallback(() => {
+    setText('');
+  }, []);
 
   return {
     text,
@@ -137,6 +142,7 @@ export function useSpeechRecognition(): SpeechRecognitionHook {
     startListening,
     stopListening,
     hasRecognitionSupport,
-    error
+    error,
+    resetText
   };
 }
