@@ -43,6 +43,8 @@
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+    
+    --base-font-size: 16px;
   }
 
   .dark {
@@ -88,10 +90,15 @@
 @layer base {
   * {
     @apply border-border;
+    font-size: var(--base-font-size);
   }
 
   body {
-    @apply bg-gray-50 text-foreground;
+    @apply bg-gray-50 text-foreground dark:bg-gray-900;
+  }
+  
+  .dark body {
+    @apply bg-gray-900 text-gray-50;
   }
 }
 
@@ -105,6 +112,13 @@
   .note-container {
     height: calc(100vh - 200px);
     min-height: 250px;
+  }
+}
+
+/* Add extra padding for mobile bottom navigation */
+@media (max-width: 768px) {
+  main {
+    padding-bottom: 80px !important;
   }
 }
 
@@ -122,4 +136,33 @@
   right: -8px;
   bottom: -8px;
   animation: pulse-ring 1.5s linear infinite;
+}
+
+.dark .shadow-soft {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+}
+
+/* Utility classes for dark mode cards and elements */
+.dark .bg-white {
+  @apply bg-gray-800;
+}
+
+.dark .text-gray-700 {
+  @apply text-gray-200;
+}
+
+.dark .text-gray-500 {
+  @apply text-gray-400;
+}
+
+.dark .text-gray-600 {
+  @apply text-gray-300;
+}
+
+.dark .border-gray-200 {
+  @apply border-gray-700;
+}
+
+.dark .hover\:bg-gray-100:hover {
+  @apply hover:bg-gray-700;
 }

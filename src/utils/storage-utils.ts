@@ -55,6 +55,10 @@ export const deleteNote = (notes: Note[], id: string): Note[] => {
   return notes.filter(note => note.id !== id);
 };
 
+export const getNoteById = (notes: Note[], id: string): Note | undefined => {
+  return notes.find(note => note.id === id);
+};
+
 export const exportNoteAsTxt = (note: Note): void => {
   const element = document.createElement('a');
   const fileContent = `${note.title}\n\n${note.content}`;
@@ -74,4 +78,21 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
     console.error('Error copying text to clipboard:', error);
     return false;
   }
+};
+
+export const importTxtFile = (file: File): Promise<{ title: string, content: string }> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        const title = file.name.replace('.txt', '').replace(/_/g, ' ');
+        resolve({ title, content });
+      } catch (error) {
+        reject(error);
+      }
+    };
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
 };

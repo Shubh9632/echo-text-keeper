@@ -1,12 +1,13 @@
 
 import React, { useState, useEffect } from 'react';
-import { Mic, MicOff, Plus, Save, Copy } from 'lucide-react';
+import { Mic, MicOff, Save, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
 import { useToast } from '@/components/ui/use-toast';
 import { copyToClipboard } from '@/utils/storage-utils';
+import WordCounter from '@/components/WordCounter';
 
 interface VoiceRecorderProps {
   onSaveNote: (title: string, content: string) => void;
@@ -92,6 +93,38 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     }
   };
 
+  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        setNoteContent(content);
+        // Set the title to the filename without extension
+        if (!noteTitle) {
+          const filename = file.name.replace(/\.[^/.]+$/, "");
+          setNoteTitle(filename);
+        }
+        
+        toast({
+          title: "File imported",
+          description: `Successfully imported content from ${file.name}`,
+        });
+      } catch (error) {
+        toast({
+          title: "Import failed",
+          description: "Failed to import file content.",
+          variant: "destructive"
+        });
+      }
+    };
+    
+    reader.readAsText(file);
+    event.target.value = '';
+  };
+
   return (
     <div className="bg-white rounded-2xl shadow-soft p-4 md:p-6">
       <div className="mb-4">
@@ -108,9 +141,12 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
       </div>
       
       <div className="mb-4">
-        <label htmlFor="note-content" className="block text-sm font-medium text-gray-700 mb-1">
-          Note Content
-        </label>
+        <div className="flex justify-between items-center mb-1">
+          <label htmlFor="note-content" className="block text-sm font-medium text-gray-700">
+            Note Content
+          </label>
+          <WordCounter content={noteContent} />
+        </div>
         <Textarea
           id="note-content"
           value={noteContent}
@@ -157,6 +193,23 @@ const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         >
           <Copy className="mr-2 h-4 w-4" />
           Copy
+        </Button>
+        
+        <Button 
+          variant="outline" 
+          className="rounded-2xl"
+          asChild
+        >
+          <label htmlFor="import-file" className="cursor-pointer">
+            Import .txt
+            <input
+              type="file"
+              id="import-file"
+              accept=".txt"
+              onChange={handleFileImport}
+              className="hidden"
+            />
+          </label>
         </Button>
         
         {onCancel && (
